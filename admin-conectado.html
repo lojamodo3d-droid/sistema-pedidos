@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel Admin — Pedidos</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f5f9}*{box-sizing:border-box}
+body{margin:0;padding:22px}.wrap{max-width:760px;margin:auto}.card{background:white;border-radius:16px;padding:22px;margin:14px 0;box-shadow:0 5px 22px #17203312}
+h1{margin:0 0 6px;font-size:25px}p,.muted{color:#657087}.muted{font-size:13px}
+label{display:block;font-weight:700;margin:13px 0 6px}input,select{width:100%;padding:12px;border:1px solid #ccd3df;border-radius:9px;font-size:16px;background:white}
+button{border:0;border-radius:9px;padding:12px 16px;background:#2457d6;color:white;font-weight:700;font-size:15px;cursor:pointer;margin-top:14px}
+button.secondary{background:#e8edf8;color:#20345e}button.danger{background:#b42318}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.order{border:1px solid #e1e6ef;border-radius:11px;padding:14px;margin-top:10px}.order strong{font-size:17px}
+.hidden{display:none}.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#e8efff;color:#2349a4;font-size:12px;font-weight:bold}
+#message{margin-top:12px;white-space:pre-wrap}.ok{color:#087443}.err{color:#b42318}
+</style>
+</head>
+<body><main class="wrap">
+<header><h1>📦 Painel de pedidos</h1><p>Área administrativa</p></header>
+<section class="card" id="loginBox">
+<h2>Entrar como administrador</h2>
+<label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
+<label for="password">Senha</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">Entrar</button><div id="loginMsg" class="muted"></div>
+</section>
+<section id="app" class="hidden">
+<div class="card">
+<div class="row" style="align-items:center"><div><h2>Novo / editar pedido</h2><div class="muted">O código é usado pelo cliente para consultar.</div></div><button class="secondary" id="logoutBtn" style="flex:0 0 auto">Sair</button></div>
+<label for="code">Código do pedido</label><input id="code" placeholder="Ex.: PED1025" maxlength="40">
+<label for="product">Nome do produto</label><input id="product" placeholder="Ex.: Camisa Flamengo" maxlength="100">
+<label for="qty">Quantidade</label><input id="qty" type="number" min="1" step="1" value="1">
+<label for="status">Status</label><select id="status">
+<option>Aguardando confirmação</option><option>Confirmado</option><option>Em preparação</option><option>Enviado</option><option>Saiu para entrega</option><option>Entregue</option><option>Cancelado</option>
+</select>
+<div class="row"><button id="saveBtn">Salvar pedido</button><button class="secondary" id="clearBtn">Limpar</button></div>
+<div id="formMsg"></div>
+</div>
+<div class="card"><h2>Pedidos cadastrados</h2><div class="muted">A lista atualiza automaticamente.</div><div id="orders"><p>Carregando…</p></div></div>
+</section>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getDatabase, ref, onValue, set, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+// 1) Cole aqui a configuração do seu projeto Firebase.
+const firebaseConfig = {
+  apiKey: "AIzaSyCyuXQnCvbcE7O1ChHVyF60RzE_gYVghvM",
+  authDomain: "painel-admin-fb19e.firebaseapp.com",
+  databaseURL: "https://painel-admin-fb19e-default-rtdb.firebaseio.com",
+  projectId: "painel-admin-fb19e",
+  storageBucket: "painel-admin-fb19e.firebasestorage.app",
+  messagingSenderId: "800531062654",
+  appId: "1:800531062654:web:932850bc9597644cf15d2f",
+  measurementId: "G-FERPC254SM"
+};
+
+const $ = id => document.getElementById(id);
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
+let stopOrders = null;
+const show = (el, yes) => el.classList.toggle("hidden", !yes);
+const msg = (id, text, cls="") => { $(id).textContent=text; $(id).className=cls; };
+
+$("loginBtn").onclick = async () => {
+  msg("loginMsg","Entrando…");
+  try { await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value); }
+  catch(e) { msg("loginMsg","Não foi possível entrar. Confira e-mail e senha e se a conta foi criada no Firebase.","err"); }
+};
+$("logoutBtn").onclick = () => signOut(auth);
+onAuthStateChanged(auth, user => {
+  show($("loginBox"),!user); show($("app"),!!user);
+  if (stopOrders) { stopOrders(); stopOrders=null; }
+  if (user) {
+    stopOrders = onValue(ref(db,"orders"), snap => renderOrders(snap.val()||{}),
+      err => msg("formMsg","Erro ao carregar pedidos. Confira as regras do banco.","err"));
+  }
+});
+function clearForm(){ $("code").value=""; $("product").value=""; $("qty").value=1; $("status").selectedIndex=0; $("code").focus(); }
+$("clearBtn").onclick=clearForm;
+$("saveBtn").onclick=async()=>{
+  const code=$("code").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");
+  const product=$("product").value.trim(), qty=Number($("qty").value), status=$("status").value;
+  if(!code||!product||!Number.isInteger(qty)||qty<1){msg("formMsg","Preencha o código, o produto e uma quantidade inteira maior que zero.","err");return;}
+  try {
+    const existing = await new Promise((resolve,reject)=> {
+      // Salva o registro no caminho correspondente ao código.
+      onValue(ref(db,"orders/"+code), s=>resolve(s.val()), e=>reject(e), {onlyOnce:true});
+    });
+    const history=Array.isArray(existing?.history)?existing.history:[];
+    if(existing?.status!==status) history.push({status,at:Date.now()});
+    if(!existing) history.push({status,at:Date.now()});
+    await set(ref(db,"orders/"+code),{code,product,quantity:qty,status,updatedAt:serverTimestamp(),history});
+    msg("formMsg","Pedido salvo! O cliente já pode consultar pelo código.","ok"); clearForm();
+  } catch(e){msg("formMsg","Falha ao salvar. Verifique se sua conta tem permissão de administrador e se a configuração está correta.","err");}
+};
+function renderOrders(data){
+  const entries=Object.values(data).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  $("orders").innerHTML="";
+  if(!entries.length){$("orders").innerHTML="<p>Nenhum pedido cadastrado.</p>";return;}
+  for(const o of entries){
+    const div=document.createElement("div");div.className="order";
+    const title=document.createElement("strong");title.textContent=o.code||"";
+    const detail=document.createElement("p");detail.textContent=(o.product||"")+" · Quantidade: "+(o.quantity??"")+" · "+(o.status||"");
+    const edit=document.createElement("button");edit.className="secondary";edit.textContent="Editar";
+    edit.onclick=()=>{$("code").value=o.code;$("product").value=o.product;$("qty").value=o.quantity;$("status").value=o.status;window.scrollTo({top:0,behavior:"smooth"});};
+    const del=document.createElement("button");del.className="danger";del.textContent="Excluir";
+    del.onclick=async()=>{if(confirm("Excluir o pedido "+o.code+"?")){try{await remove(ref(db,"orders/"+o.code));}catch(e){alert("Sem permissão para excluir.");}}};
+    div.append(title,detail,edit,del);$("orders").append(div);
+  }
+}
+</script>
+</body></html>

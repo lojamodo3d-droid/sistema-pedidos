@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consultar pedido</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:22px;background:#f3f5f9;color:#172033;font-family:Arial,sans-serif}
+main{max-width:540px;margin:8vh auto}.card{background:white;padding:24px;border-radius:17px;box-shadow:0 5px 22px #17203312}
+h1{font-size:26px;margin:0 0 8px}p{color:#657087}label{display:block;font-weight:bold;margin:18px 0 7px}
+input{width:100%;padding:14px;border:1px solid #ccd3df;border-radius:10px;font-size:17px;text-transform:uppercase}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#2457d6;color:white;font-weight:bold;font-size:16px;margin-top:12px}
+.result{margin-top:20px;border-top:1px solid #e5e9f0;padding-top:18px}.hidden{display:none}
+.pill{display:inline-block;background:#e8efff;color:#2349a4;padding:7px 12px;border-radius:20px;font-weight:bold;font-size:13px}
+.item{padding:12px;background:#f7f8fb;border-radius:10px;margin:10px 0}.muted{font-size:13px;color:#657087}#message{margin-top:12px}
+</style></head>
+<body><main><section class="card">
+<h1>📦 Acompanhe seu pedido</h1><p>Digite o código que você recebeu para consultar a situação.</p>
+<label for="code">Código do pedido</label><input id="code" placeholder="Ex.: PED1025" maxlength="40" autocomplete="off">
+<button id="search">Consultar pedido</button><div id="message" class="muted" aria-live="polite"></div>
+<div id="result" class="result hidden">
+<div class="muted" id="orderCode"></div>
+<div class="item"><div class="muted">Produto</div><strong id="product"></strong></div>
+<div class="item"><div class="muted">Quantidade</div><strong id="quantity"></strong></div>
+<div style="margin-top:16px"><div class="muted">Status atual</div><p><span class="pill" id="status"></span></p></div>
+<div class="muted" id="updated"></div>
+</div>
+</section></main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+// Use exatamente a mesma configuração Firebase do painel ADMIN.
+const firebaseConfig = {
+  apiKey: "AIzaSyCyuXQnCvbcE7O1ChHVyF60RzE_gYVghvM",
+  authDomain: "painel-admin-fb19e.firebaseapp.com",
+  databaseURL: "https://painel-admin-fb19e-default-rtdb.firebaseio.com",
+  projectId: "painel-admin-fb19e",
+  storageBucket: "painel-admin-fb19e.firebasestorage.app",
+  messagingSenderId: "800531062654",
+  appId: "1:800531062654:web:932850bc9597644cf15d2f",
+  measurementId: "G-FERPC254SM"
+};
+const app=initializeApp(firebaseConfig), db=getDatabase(app);
+const $=id=>document.getElementById(id);let unsubscribe=null;
+$("search").onclick=()=>{
+  const code=$("code").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");
+  if(!code){$("message").textContent="Digite o código do pedido.";return;}
+  if(unsubscribe){unsubscribe();unsubscribe=null;}
+  $("result").classList.add("hidden");$("message").textContent="Consultando…";
+  unsubscribe=onValue(ref(db,"orders/"+code),snap=>{
+    const o=snap.val();
+    if(!o){$("result").classList.add("hidden");$("message").textContent="Pedido não encontrado. Confira o código e tente novamente.";return;}
+    $("message").textContent="As informações são atualizadas automaticamente.";
+    $("orderCode").textContent="PEDIDO "+o.code;
+    $("product").textContent=o.product||"—";
+    $("quantity").textContent=o.quantity??"—";
+    $("status").textContent=o.status||"Status não informado";
+    $("updated").textContent=o.updatedAt?"Última atualização: "+new Date(o.updatedAt).toLocaleString("pt-BR"):"";
+    $("result").classList.remove("hidden");
+  },()=>{$("message").textContent="Não foi possível consultar. Verifique a configuração do Firebase.";});
+};
+$("code").addEventListener("keydown",e=>{if(e.key==="Enter")$("search").click();});
+</script></body></html>
