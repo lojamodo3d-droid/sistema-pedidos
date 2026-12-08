@@ -2,7 +2,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-  apiKey: "SUA_API_KEY",
+  apiKey: "AIzaSyCyuXQnCvbcE7O1ChHVyF60RzE_gYVghvM",
   authDomain: "painel-admin-fb19e.firebaseapp.com",
   databaseURL: "https://painel-admin-fb19e-default-rtdb.firebaseio.com",
   projectId: "painel-admin-fb19e",
