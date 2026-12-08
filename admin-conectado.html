@@ -30,7 +30,7 @@ button.secondary{background:#e8edf8;color:#20345e}button.danger{background:#b423
 <label for="product">Nome do produto</label><input id="product" placeholder="Ex.: Camisa Flamengo" maxlength="100">
 <label for="qty">Quantidade</label><input id="qty" type="number" min="1" step="1" value="1">
 <label for="status">Status</label><select id="status">
-<option>Aguardando confirmação</option><option>Confirmado</option><option>Em preparação</option><option>Enviado</option><option>Saiu para entrega</option><option>Entregue</option><option>Cancelado</option>
+<option>Aguardando confirmação</option><option>Confirmado</option><option>Em preparação</option><option>Pronto para entrega</option><option>Chegamos</option><option>Saiu para entrega</option><option>Entregue</option><option>Cancelado</option>
 </select>
 <div class="row"><button id="saveBtn">Salvar pedido</button><button class="secondary" id="clearBtn">Limpar</button></div>
 <div id="formMsg"></div>
@@ -100,13 +100,13 @@ function renderOrders(data){
   for(const o of entries){
     const div=document.createElement("div");div.className="order";
     const title=document.createElement("strong");title.textContent=o.code||"";
-    const detail=document.createElement("p");detail.textContent=(o.product||"")+" · Quantidade: "+(o.quantity??"")+" · "+(o.status||"");
+    const detail=document.createElement("p");detail.textContent=(o.product||"")+" · Quantidade: "+(o.quantity??"")+" · "+(o.status==="Enviado"?"Pronto para entrega":(o.status||""));
     const edit=document.createElement("button");edit.className="secondary";edit.textContent="Editar";
-    edit.onclick=()=>{$("code").value=o.code;$("product").value=o.product;$("qty").value=o.quantity;$("status").value=o.status;window.scrollTo({top:0,behavior:"smooth"});};
+    edit.onclick=()=>{$("code").value=o.code;$("product").value=o.product;$("qty").value=o.quantity;$("status").value=o.status==="Enviado"?"Pronto para entrega":o.status;window.scrollTo({top:0,behavior:"smooth"});};
     const del=document.createElement("button");del.className="danger";del.textContent="Excluir";
     del.onclick=async()=>{if(confirm("Excluir o pedido "+o.code+"?")){try{await remove(ref(db,"orders/"+o.code));}catch(e){alert("Sem permissão para excluir.");}}};
     div.append(title,detail,edit,del);$("orders").append(div);
   }
 }
 </script>
-</body></html>
+</body></html>l>
