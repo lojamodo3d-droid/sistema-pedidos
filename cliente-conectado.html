@@ -72,6 +72,8 @@ navigator.serviceWorker.register(
 
     console.log("Token de notificações:",
 token);
+    alert(token ? "Notificações configuradas!" :
+    "Não foi possível gerar o token.");
     return !!token;
 
   } catch (error) {
