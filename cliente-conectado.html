@@ -17,6 +17,7 @@ button{width:100%;padding:14px;border:0;border-radius:10px;background:#2457d6;co
 <h1>📦 Acompanhe seu pedido</h1><p>Digite o código que você recebeu para consultar a situação.</p>
 <label for="code">Código do pedido</label><input id="code" placeholder="Ex.: PED1025" maxlength="40" autocomplete="off">
 <button id="search">Consultar pedido</button><div id="message" class="muted" aria-live="polite"></div>
+<div class="muted" style="margin-top:8px">Se permitir as notificações, avisaremos quando o status mudar enquanto esta página estiver aberta.</div>
 <div id="result" class="result hidden">
 <div class="muted" id="orderCode"></div>
 <div class="item"><div class="muted">Produto</div><strong id="product"></strong></div>
@@ -41,10 +42,34 @@ const firebaseConfig = {
 };
 const app=initializeApp(firebaseConfig), db=getDatabase(app);
 const $=id=>document.getElementById(id);let unsubscribe=null;
-$("search").onclick=()=>{
+let lastStatus=null;
+let activeCode=null;
+
+async function enableNotifications(){
+  if (!("Notification" in window)) return false;
+  if (Notification.permission === "granted") return true;
+  if (Notification.permission === "default") {
+    try { return (await Notification.requestPermission()) === "granted"; }
+    catch (_) { return false; }
+  }
+  return false;
+}
+function notifyStatusChange(code, status){
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    new Notification("Atualização do seu pedido!", {
+      body: "Pedido " + code + ": " + status,
+      tag: "pedido-" + code
+    });
+  } catch (_) {}
+}
+$("search").onclick=async()=>{
+  await enableNotifications();
   const code=$("code").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");
   if(!code){$("message").textContent="Digite o código do pedido.";return;}
   if(unsubscribe){unsubscribe();unsubscribe=null;}
+  activeCode=code;
+  lastStatus=null;
   $("result").classList.add("hidden");$("message").textContent="Consultando…";
   unsubscribe=onValue(ref(db,"orders/"+code),snap=>{
     const o=snap.val();
@@ -53,7 +78,13 @@ $("search").onclick=()=>{
     $("orderCode").textContent="PEDIDO "+o.code;
     $("product").textContent=o.product||"—";
     $("quantity").textContent=o.quantity??"—";
-    $("status").textContent=o.status||"Status não informado";
+    const currentStatus=o.status==="Enviado"?"Pronto para entrega":(o.status||"Status não informado");
+    if(lastStatus !== null && currentStatus !== lastStatus && activeCode === code){
+      notifyStatusChange(code, currentStatus);
+      $("message").textContent="Status atualizado! " + currentStatus;
+    }
+    lastStatus=currentStatus;
+    $("status").textContent=currentStatus;
     $("updated").textContent=o.updatedAt?"Última atualização: "+new Date(o.updatedAt).toLocaleString("pt-BR"):"";
     $("result").classList.remove("hidden");
   },()=>{$("message").textContent="Não foi possível consultar. Verifique a configuração do Firebase.";});
