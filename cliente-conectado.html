@@ -29,6 +29,9 @@ button{width:100%;padding:14px;border:0;border-radius:10px;background:#2457d6;co
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getMessaging, getToken, onMessage }
+from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js";
 // Use exatamente a mesma configuração Firebase do painel ADMIN.
 const firebaseConfig = {
   apiKey: "AIzaSyCyuXQnCvbcE7O1ChHVyF60RzE_gYVghvM",
@@ -41,18 +44,41 @@ const firebaseConfig = {
   measurementId: "G-FERPC254SM"
 };
 const app=initializeApp(firebaseConfig), db=getDatabase(app);
+const messaging = getMessaging(app);
 const $=id=>document.getElementById(id);let unsubscribe=null;
 let lastStatus=null;
 let activeCode=null;
 
-async function enableNotifications(){
-  if (!("Notification" in window)) return false;
-  if (Notification.permission === "granted") return true;
-  if (Notification.permission === "default") {
-    try { return (await Notification.requestPermission()) === "granted"; }
-    catch (_) { return false; }
+async function enableNotifications( ) {
+  try {
+    if (!("Notification" in window)) return
+false;
+
+    const permission = await
+Notification.requestPermission();
+    if (permission !== "granted") return
+false;
+
+    const sw = await
+navigator.serviceWorker.register(
+      "/sistema-pedidos/firebase-messaging-sw.js"
+    );
+
+    const token = await getToken(messaging, {
+      vapidKey:
+"BGSIauodmXO8YDb12Foviv-KDE5tEqlEGCVOvHjhRkrpo9zs_lReKoXwB4cJ888-8s3wKkSysH0m5XytMM7mKVU",
+      serviceWorkerRegistration: sw
+    });
+
+    console.log("Token de notificações:",
+token);
+    return !!token;
+
+  } catch (error) {
+    console.error("Erro nas notificações:",
+error);
+    return false;
   }
-  return false;
 }
 function notifyStatusChange(code, status){
   if (!("Notification" in window) || Notification.permission !== "granted") return;
